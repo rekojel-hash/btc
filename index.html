@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="theme-color" content="#f7931a"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="BTC Live"/>
+<meta name="description" content="Tableau de bord Bitcoin temps réel"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icon-192.png"/>
+<title>₿ Bitcoin Live</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+:root{
+  --bg:#07090d;--surface:#0d1117;--s2:#111827;
+  --b1:#161d27;--b2:#1e2a38;
+  --btc:#f7931a;--btc2:#fbbf24;
+  --g:#22c55e;--r:#ef4444;
+  --bl:#38bdf8;--pu:#a78bfa;
+  --tx:#e2e8f0;--mu:#64748b;--dim:#1e293b;
+  --ff:'JetBrains Mono',monospace;
+  --fs:'Space Grotesk',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--tx);font-family:var(--ff);overflow-x:hidden}
+::-webkit-scrollbar{width:3px;background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--btc)44;border-radius:2px}
+
+/* Layout */
+#app{display:flex;flex-direction:column;min-height:100%;padding-bottom:env(safe-area-inset-bottom)}
+.header{position:sticky;top:0;z-index:100;background:var(--bg)ee;backdrop-filter:blur(12px);border-bottom:1px solid var(--b1);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hero{padding:12px 16px;background:linear-gradient(90deg,var(--surface),#0f1922);border-bottom:1px solid var(--b1)}
+.weather-wrap{padding:12px 16px;border-bottom:1px solid var(--b1)}
+.tabs-bar{display:flex;gap:6px;padding:10px 16px;overflow-x:auto;border-bottom:1px solid var(--b1);scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs-bar::-webkit-scrollbar{display:none}
+.tab-btn{padding:6px 14px;border-radius:8px;border:1px solid var(--b2);background:transparent;color:var(--mu);cursor:pointer;font-family:var(--ff);font-size:10px;text-transform:uppercase;letter-spacing:1px;white-space:nowrap;transition:all .2s;flex-shrink:0}
+.tab-btn.active{background:var(--btc)18;border-color:var(--btc)88;color:var(--btc)}
+.content{padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+
+/* Cards */
+.card{background:linear-gradient(135deg,var(--surface),var(--s2));border:1px solid var(--b2);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,#ffffff18,transparent)}
+.card.glow{border-color:var(--btc)55;box-shadow:0 0 24px var(--btc)0a}
+.lbl{font-size:9px;text-transform:uppercase;letter-spacing:2px;color:var(--mu);margin-bottom:5px}
+.val{font-family:var(--fs);font-size:22px;font-weight:800;color:var(--tx);line-height:1.1}
+.sub{font-size:10px;color:var(--mu);margin-top:3px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.g4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px}
+@media(max-width:600px){.g4{grid-template-columns:1fr 1fr!important}.g3{grid-template-columns:1fr 1fr!important}}
+@media(max-width:380px){.g2,.g3,.g4{grid-template-columns:1fr!important}}
+
+/* Progress bar */
+.pbar-track{height:6px;border-radius:3px;background:var(--dim);overflow:hidden;margin-top:8px}
+.pbar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--btc),var(--btc2));transition:width .6s ease}
+
+/* Fee cards */
+.fee-card{text-align:center;padding:12px 6px;background:#090c12;border-radius:10px;border:1px solid var(--b1)}
+.fee-val{font-family:var(--fs);font-size:26px;font-weight:800;line-height:1}
+
+/* Block row */
+.block-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:#090c12;border:1px solid var(--b1);font-size:11px}
+
+/* Pool row */
+.pool-row{margin-bottom:8px}
+.pool-bar{height:5px;border-radius:3px;background:var(--dim);overflow:hidden;margin-top:4px}
+.pool-fill{height:100%;border-radius:3px;transition:width .6s ease}
+
+/* Colors */
+.green{color:var(--g)!important}
+.red{color:var(--r)!important}
+.orange{color:var(--btc)!important}
+.blue{color:var(--bl)!important}
+.purple{color:var(--pu)!important}
+.muted{color:var(--mu)!important}
+
+/* Weather */
+.weather-card{border-radius:14px;padding:14px 16px;position:relative;overflow:hidden;transition:all .6s ease;border:1px solid}
+.weather-icon svg{filter:drop-shadow(0 0 10px currentColor)}
+
+/* Alert input */
+.alert-input{width:100%;padding:8px 10px;border-radius:8px;background:#090c12;border:1px solid var(--b2);color:var(--tx);font-family:var(--ff);font-size:13px;outline:none;transition:border-color .2s}
+.alert-input:focus{border-color:var(--btc)66}
+.btn{padding:8px 12px;border-radius:8px;font-family:var(--ff);font-size:11px;cursor:pointer;font-weight:700;transition:all .2s;border:1px solid}
+.preset-btn{padding:3px 8px;border-radius:5px;font-family:var(--ff);font-size:9px;cursor:pointer;transition:all .2s;border:1px solid}
+
+/* Status dot */
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;flex-shrink:0}
+.dot.ok{background:var(--g);box-shadow:0 0 5px var(--g)}
+.dot.fail{background:var(--r);box-shadow:0 0 5px var(--r)}
+.dot.wait{background:var(--mu)}
+
+/* Pulse */
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.pulse{animation:pulse 1.8s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.blink{animation:blink 1s step-start infinite}
+
+/* Halving badge */
+.badge{font-size:8px;padding:2px 6px;border-radius:4px;font-weight:700;letter-spacing:.5px}
+
+/* Mini chart canvas */
+canvas.mini{width:100%;height:60px}
+
+/* Fear gauge */
+#fear-gauge-wrap{display:flex;flex-direction:column;align-items:center;gap:4px}
+
+/* Correlation bar */
+.corr-track{height:5px;border-radius:3px;background:var(--dim);position:relative;margin-top:4px}
+.corr-mid{position:absolute;left:50%;top:-1px;width:2px;height:7px;background:var(--mu);border-radius:1px}
+.corr-fill{position:absolute;height:100%;border-radius:3px;transition:width .5s,left .5s}
+
+/* Refresh indicator */
+#refresh-bar{position:fixed;top:0;left:0;height:2px;background:var(--btc);transition:width .3s linear;z-index:999;border-radius:0 1px 1px 0}
+
+/* Install prompt */
+#install-prompt{display:none;position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:16px;right:16px;background:var(--surface);border:1px solid var(--btc)66;border-radius:14px;padding:14px 16px;z-index:200;box-shadow:0 8px 32px #000a}
+#install-prompt.show{display:flex;align-items:center;gap:12px}
+
+/* Notification badge */
+#notif-badge{position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--r);display:none}
+#notif-badge.show{display:block}
+</style>
+</head>
+<body>
+<div id="refresh-bar" style="width:0%"></div>
+<div id="app">
+
+<!-- ═══ HEADER ═══════════════════════════════════════════════ -->
+<div class="header">
+  <div style="display:flex;align-items:center;gap:10px">
+    <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--btc),var(--btc2));display:flex;align-items:center;justify-content:center;font-family:var(--fs);font-size:18px;font-weight:900;color:#000;box-shadow:0 0 14px var(--btc)55;flex-shrink:0">₿</div>
+    <div>
+      <div style="font-family:var(--fs);font-size:14px;font-weight:800;letter-spacing:-.3px">Bitcoin Live</div>
+      <div style="font-size:8px;color:var(--mu);letter-spacing:1.5px">TEMPS RÉEL</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;font-size:8px">
+      <div style="display:flex;align-items:center"><span class="dot wait" id="dot-cg"></span>CoinGecko</div>
+      <div style="display:flex;align-items:center"><span class="dot wait" id="dot-mp"></span>Mempool</div>
+      <div style="display:flex;align-items:center"><span class="dot wait" id="dot-bc"></span>Blockchain</div>
+      <div style="display:flex;align-items:center"><span class="dot wait" id="dot-fg"></span>Fear&amp;Greed</div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:8px;color:var(--mu)">Mise à jour</div>
+      <div id="last-update" style="font-family:var(--fs);font-size:16px;font-weight:800;color:var(--btc)" class="pulse">—</div>
+      <div style="font-size:7px;color:#334155">↺ 15s</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ HERO PRICE ════════════════════════════════════════════ -->
+<div class="hero">
+  <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center">
+    <div>
+      <div style="font-size:8px;color:var(--mu);letter-spacing:2px">BTC / USD</div>
+      <div id="price-usd" style="font-family:var(--fs);font-size:36px;font-weight:800;letter-spacing:-1px;color:var(--tx)" class="pulse">——</div>
+      <div id="price-eur" style="font-size:12px;color:var(--mu)">— EUR</div>
+    </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">
+      <div><div style="font-size:8px;color:var(--mu)">1H</div><div id="ch1h" style="font-size:13px;font-weight:700">—</div></div>
+      <div><div style="font-size:8px;color:var(--mu)">24H</div><div id="ch24h" style="font-size:13px;font-weight:700">—</div></div>
+      <div><div style="font-size:8px;color:var(--mu)">7J</div><div id="ch7d" style="font-size:13px;font-weight:700">—</div></div>
+      <div><div style="font-size:8px;color:var(--mu)">30J</div><div id="ch30d" style="font-size:13px;font-weight:700">—</div></div>
+    </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">
+      <div><div style="font-size:8px;color:var(--mu)">ATH</div><div id="ath" style="font-size:12px;font-weight:700;color:var(--mu)">—</div></div>
+      <div><div style="font-size:8px;color:var(--mu)">Haut 24h</div><div id="high24" style="font-size:12px;font-weight:700;color:var(--g)">—</div></div>
+      <div><div style="font-size:8px;color:var(--mu)">Bas 24h</div><div id="low24" style="font-size:12px;font-weight:700;color:var(--r)">—</div></div>
+    </div>
+    <div style="flex:1;min-width:120px;max-width:300px">
+      <canvas id="price-sparkline" class="mini" height="60"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ WEATHER ══════════════════════════════════════════════ -->
+<div class="weather-wrap">
+  <div id="weather-card" class="weather-card">
+    <div style="position:absolute;top:-40px;right:-40px;width:140px;height:140px;border-radius:50%;filter:blur(40px);pointer-events:none" id="weather-glow"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;position:relative">
+      <!-- Icon -->
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:90px">
+        <div id="weather-icon" class="weather-icon"></div>
+        <div id="weather-label" style="font-family:var(--fs);font-size:13px;font-weight:800;letter-spacing:.3px"></div>
+        <div id="weather-sub" style="font-size:9px;color:var(--mu);text-align:center"></div>
+      </div>
+      <!-- Data -->
+      <div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;flex-wrap:wrap;gap:14px">
+          <div>
+            <div style="font-size:8px;color:var(--mu);letter-spacing:2px">PRIX EUR</div>
+            <div id="w-price-eur" style="font-family:var(--fs);font-size:22px;font-weight:800" class="pulse">—</div>
+          </div>
+          <div>
+            <div style="font-size:8px;color:var(--mu);letter-spacing:2px">SEUIL</div>
+            <div id="w-alert" style="font-family:var(--fs);font-size:22px;font-weight:800;color:var(--mu)">—</div>
+          </div>
+          <div>
+            <div style="font-size:8px;color:var(--mu);letter-spacing:2px">ÉCART</div>
+            <div id="w-diff" style="font-family:var(--fs);font-size:22px;font-weight:800">—</div>
+          </div>
+          <div>
+            <div style="font-size:8px;color:var(--mu);letter-spacing:2px">RATIO</div>
+            <div id="w-ratio" style="font-family:var(--fs);font-size:22px;font-weight:800">—</div>
+          </div>
+        </div>
+        <!-- Progress bar -->
+        <div>
+          <div style="height:8px;border-radius:4px;background:#ffffff08;position:relative;overflow:visible">
+            <div id="w-progress" style="position:absolute;left:0;top:0;height:100%;border-radius:4px;transition:width .8s ease;max-width:100%"></div>
+            <div style="position:absolute;left:50%;top:-3px;width:2px;height:14px;background:#ffffff66;border-radius:1px;transform:translateX(-50%)"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--mu);margin-top:14px">
+            <span>€0</span><span id="w-threshold-label">SEUIL</span><span id="w-double-label">×2</span>
+          </div>
+        </div>
+      </div>
+      <!-- Controls -->
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:160px">
+        <div style="font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:1px">Seuil d'alerte (€)</div>
+        <div style="display:flex;gap:6px">
+          <input type="number" id="alert-input" class="alert-input" placeholder="60000" value="60000"/>
+          <button id="alert-ok" class="btn">OK</button>
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap">
+          <button class="preset-btn" data-v="40000">€40K</button>
+          <button class="preset-btn" data-v="60000">€60K</button>
+          <button class="preset-btn" data-v="80000">€80K</button>
+          <button class="preset-btn" data-v="100000">€100K</button>
+          <button class="preset-btn" data-v="150000">€150K</button>
+        </div>
+        <!-- Weather scale legend -->
+        <div style="display:flex;flex-direction:column;gap:2px;margin-top:2px" id="weather-legend"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TABS ══════════════════════════════════════════════════ -->
+<div class="tabs-bar">
+  <button class="tab-btn active" data-tab="marche">📈 Marché</button>
+  <button class="tab-btn" data-tab="onchain">⛓️ On-Chain</button>
+  <button class="tab-btn" data-tab="mining">⛏️ Mining</button>
+  <button class="tab-btn" data-tab="lightning">⚡ Lightning</button>
+  <button class="tab-btn" data-tab="sentiment">🧠 Sentiment</button>
+  <button class="tab-btn" data-tab="macro">🌍 Macro</button>
+</div>
+
+<!-- ═══ CONTENT ═══════════════════════════════════════════════ -->
+<div class="content" id="content"></div>
+
+</div><!-- /app -->
+
+<!-- Install prompt -->
+<div id="install-prompt">
+  <div style="font-size:22px">📲</div>
+  <div style="flex:1">
+    <div style="font-size:12px;font-weight:700;color:var(--btc)">Installer l'app</div>
+    <div style="font-size:10px;color:var(--mu)">Ajoutez BTC Live à votre écran d'accueil</div>
+  </div>
+  <button id="install-btn" class="btn" style="border-color:var(--btc)88;background:var(--btc)22;color:var(--btc)">Installer</button>
+  <button id="install-close" class="btn" style="border-color:var(--b2);color:var(--mu)">✕</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════
+const S = {
+  price:null,price_eur:null,price_usd:null,
+  ch1h:null,ch24h:null,ch7d:null,ch30d:null,
+  high24:null,low24:null,ath:null,ath_pct:null,
+  market_cap:null,volume_24h:null,supply:null,max_supply:null,
+  btc_dominance:null,total_cap:null,
+  reddit:null,twitter:null,gh_stars:null,gh_commits:null,gh_forks:null,gh_prs:null,
+  fear:null,fear_label:null,
+  mempool_count:null,mempool_vsize:null,mempool_fees:null,
+  fee_fast:null,fee_half:null,fee_hour:null,fee_min:null,
+  block_height:null,diff_change:null,remaining_blocks:null,
+  retarget_date:null,halving_date:null,blocks_to_halving:null,progress_pct:null,
+  hashrate:null,
+  ln_nodes:null,ln_channels:null,ln_cap:null,ln_avg_cap:null,
+  ln_avg_fee:null,ln_tor:null,ln_clearnet:null,
+  pools:[],blocks:[],
+  priceHistory:[],fearHistory:[],txHistory:[],addrHistory:[],hrHistory:[],feeHistory:[],bsHistory:[],
+  alertEur: parseFloat(localStorage.getItem('alertEur')||'60000'),
+  tab:'marche',
+  lastUpdate:null,
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════════
+const fmt = (n,d=2)=>{
+  if(n==null||isNaN(n))return'—';
+  if(Math.abs(n)>=1e12)return(n/1e12).toFixed(d)+'T';
+  if(Math.abs(n)>=1e9)return(n/1e9).toFixed(d)+'B';
+  if(Math.abs(n)>=1e6)return(n/1e6).toFixed(d)+'M';
+  if(Math.abs(n)>=1e3)return(n/1e3).toFixed(d)+'K';
+  return n.toLocaleString('fr-FR',{maximumFractionDigits:d});
+};
+const fmtUSD=n=>n==null?'—':'$'+Math.round(n).toLocaleString('en-US');
+const fmtEUR=n=>n==null?'—':'€'+Math.round(n).toLocaleString('fr-FR');
+const fmtPct=(n,d=2)=>n==null?'—':(n>=0?'+':'')+n.toFixed(d)+'%';
+const fmtHash=h=>h==null?'—':(h/1e18).toFixed(2)+' EH/s';
+const timeSince=ts=>{
+  const d=Math.floor((Date.now()-ts)/1000);
+  if(d<60)return d+'s';
+  if(d<3600)return Math.floor(d/60)+'m '+('0'+d%60).slice(-2)+'s';
+  return Math.floor(d/3600)+'h';
+};
+const pctColor=v=>v==null?'':v>=0?'var(--g)':'var(--r)';
+const safe=async(url,transform)=>{
+  try{
+    const r=await fetch(url,{signal:AbortSignal.timeout(10000)});
+    if(!r.ok)throw new Error(r.status);
+    const j=await r.json();
+    return transform?transform(j):j;
+  }catch{return null;}
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  WEATHER DATA
+// ═══════════════════════════════════════════════════════════════
+const WEATHERS=[
+  {id:'blizzard',ratio:0.4,emoji:'🌨️',label:'Blizzard',sub:'Très loin du seuil',
+   bg:'linear-gradient(135deg,#0f172a,#1e3a5f)',border:'#3b82f644',tc:'#93c5fd',glow:'#3b82f6',
+   svg:`<svg viewBox="0 0 100 100" width="80" height="80">
+    <ellipse cx="50" cy="55" rx="38" ry="22" fill="#334155"/>
+    <ellipse cx="35" cy="50" rx="22" ry="18" fill="#334155"/>
+    <ellipse cx="65" cy="50" rx="20" ry="16" fill="#334155"/>
+    <ellipse cx="50" cy="42" rx="20" ry="16" fill="#475569"/>
+    ${[[30,78],[50,82],[70,78],[40,90],[60,88]].map(([x,y])=>`
+    <g transform="translate(${x},${y})">
+      <line x1="0" y1="-6" x2="0" y2="6" stroke="#93c5fd" stroke-width="2" stroke-linecap="round"/>
+      <line x1="-6" y1="0" x2="6" y2="0" stroke="#93c5fd" stroke-width="2" stroke-linecap="round"/>
+      <line x1="-4" y1="-4" x2="4" y2="4" stroke="#93c5fd" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="4" y1="-4" x2="-4" y2="4" stroke="#93c5fd" stroke-width="1.5" stroke-linecap="round"/>
+    </g>`).join('')}</svg>`},
+  {id:'storm',ratio:0.7,emoji:'⛈️',label:'Tempête',sub:'Bien en dessous du seuil',
+   bg:'linear-gradient(135deg,#0f172a,#1c1917)',border:'#fbbf2444',tc:'#fbbf24',glow:'#f59e0b',
+   svg:`<svg viewBox="0 0 100 100" width="80" height="80">
+    <ellipse cx="50" cy="52" rx="38" ry="22" fill="#1e293b"/>
+    <ellipse cx="35" cy="47" rx="22" ry="18" fill="#1e293b"/>
+    <ellipse cx="65" cy="47" rx="20" ry="16" fill="#1e293b"/>
+    <ellipse cx="50" cy="40" rx="20" ry="16" fill="#334155"/>
+    <polygon points="54,60 45,75 52,75 46,92 62,72 54,72 60,60" fill="#fbbf24"/>
+    <line x1="28" y1="76" x2="25" y2="85" stroke="#60a5fa" stroke-width="2" stroke-linecap="round"/>
+    <line x1="40" y1="78" x2="37" y2="87" stroke="#60a5fa" stroke-width="2" stroke-linecap="round"/>
+    <line x1="70" y1="78" x2="67" y2="87" stroke="#60a5fa" stroke-width="2" stroke-linecap="round"/>
+    </svg>`},
+  {id:'rain',ratio:0.9,emoji:'🌧️',label:'Pluie',sub:'Légèrement sous le seuil',
+   bg:'linear-gradient(135deg,#0c1a2e,#0f2a1a)',border:'#7dd3fc44',tc:'#7dd3fc',glow:'#38bdf8',
+   svg:`<svg viewBox="0 0 100 100" width="80" height="80">
+    <ellipse cx="50" cy="50" rx="36" ry="20" fill="#475569"/>
+    <ellipse cx="34" cy="46" rx="20" ry="16" fill="#475569"/>
+    <ellipse cx="64" cy="46" rx="18" ry="14" fill="#475569"/>
+    <ellipse cx="50" cy="38" rx="18" ry="14" fill="#64748b"/>
+    ${[[28,72],[40,78],[52,74],[64,80],[76,74],[34,86],[58,86]].map(([x,y])=>`
+    <line x1="${x}" y1="${y}" x2="${x-3}" y2="${y+9}" stroke="#7dd3fc" stroke-width="2.5" stroke-linecap="round"/>`).join('')}
+    </svg>`},
+  {id:'cloudy',ratio:0.97,emoji:'⛅',label:'Nuageux',sub:'Proche mais sous le seuil',
+   bg:'linear-gradient(135deg,#1a1200,#0f1a2e)',border:'#94a3b844',tc:'#94a3b8',glow:'#94a3b8',
+   svg:`<svg viewBox="0 0 100 100" width="80" height="80">
+    <circle cx="30" cy="38" r="14" fill="#fbbf24" opacity=".8"/>
+    ${[0,45,90,135,180,225,270,315].map(a=>`
+    <line x1="${30+19*Math.cos(a*Math.PI/180)}" y1="${38+19*Math.sin(a*Math.PI/180)}"
+          x2="${30+24*Math.cos(a*Math.PI/180)}" y2="${38+24*Math.sin(a*Math.PI/180)}"
+          stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>`).join('')}
+    <ellipse cx="58" cy="55" rx="32" ry="18" fill="#94a3b8"/>
+    <ellipse cx="44" cy="50" rx="18" ry="15" fill="#94a3b8"/>
+    <ellipse cx="70" cy="50" rx="16" ry="13" fill="#94a3b8"/>
+    <ellipse cx="58" cy="44" rx="16" ry="13" fill="#cbd5e1"/>
+    </svg>`},
+  {id:'sunny',ratio:1.1,emoji:'☀️',label:'Ensoleillé',sub:'Au-dessus du seuil ✓',
+   bg:'linear-gradient(135deg,#1c0f00,#1a1200)',border:'#f59e0b66',tc:'#fbbf24',glow:'#f59e0b',
+   svg:`<svg viewBox="0 0 100 100" width="80" height="80">
+    <defs><radialGradient id="sg"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#f59e0b"/></radialGradient></defs>
+    ${[0,30,60,90,120,150,180,210,240,270,300,330].map((a,i)=>`
+    <line x1="${50+28*Math.cos(a*Math.PI/180)}" y1="${50+28*Math.sin(a*Math.PI/180)}"
+          x2="${50+38*Math.cos(a*Math.PI/180)}" y2="${50+38*Math.sin(a*Math.PI/180)}"
+          stroke="#fbbf24" stroke-width="${i%2===0?3:2}" stroke-linecap="round" opacity="${i%2===0?1:.6}"/>`).join('')}
+    <circle cx="50" cy="50" r="22" fill="url(#sg)"/>
+    <circle cx="50" cy="50" r="18" fill="#fef08a"/>
+    </svg>`},
+  {id:'heatwave',ratio:1.3,emoji:'🌤️',label:'Canicule',sub:'Bien au-dessus ↑↑',
+   bg:'linear-gradient(135deg,#1c0800,#1a0800)',border:'#ea580c66',tc:'#fb923c',glow:'#ea580c',
+   svg:`<svg viewBox="0 0 100 100" width="80" height="80">
+    <defs><radialGradient id="hg"><stop offset="0%" stop-color="#fed7aa"/><stop offset="100%" stop-color="#ea580c"/></radialGradient></defs>
+    ${Array.from({length:16},(_,i)=>i*22.5).map(a=>`
+    <line x1="${50+26*Math.cos(a*Math.PI/180)}" y1="${50+26*Math.sin(a*Math.PI/180)}"
+          x2="${50+38*Math.cos(a*Math.PI/180)}" y2="${50+38*Math.sin(a*Math.PI/180)}"
+          stroke="#fb923c" stroke-width="2.5" stroke-linecap="round"/>`).join('')}
+    <circle cx="50" cy="50" r="22" fill="url(#hg)"/>
+    <path d="M 20 80 Q 35 73 50 80 Q 65 87 80 80" fill="none" stroke="#f97316" stroke-width="2" opacity=".6"/>
+    <path d="M 22 88 Q 37 81 52 88 Q 67 95 82 88" fill="none" stroke="#f97316" stroke-width="2" opacity=".4"/>
+    </svg>`},
+  {id:'volcano',ratio:Infinity,emoji:'🌋',label:'Volcan 🚀',sub:'Très largement au-dessus !!!',
+   bg:'linear-gradient(135deg,#1c0000,#1a0000)',border:'#dc262666',tc:'#f87171',glow:'#dc2626',
+   svg:`<svg viewBox="0 0 100 100" width="80" height="80">
+    <polygon points="20,90 50,30 80,90" fill="#374151"/>
+    <polygon points="35,90 50,50 65,90" fill="#1f2937"/>
+    <ellipse cx="50" cy="30" rx="12" ry="8" fill="#ef4444"/>
+    <path d="M 44 28 Q 38 15 42 5" fill="none" stroke="#f97316" stroke-width="3" stroke-linecap="round"/>
+    <path d="M 56 28 Q 62 15 58 5" fill="none" stroke="#f97316" stroke-width="3" stroke-linecap="round"/>
+    <path d="M 50 26 Q 50 10 50 4" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="50" cy="20" rx="8" ry="5" fill="#fbbf24" opacity=".9"/>
+    <ellipse cx="42" cy="13" rx="5" ry="3" fill="#f97316" opacity=".8"/>
+    <ellipse cx="58" cy="11" rx="5" ry="3" fill="#f97316" opacity=".8"/>
+    </svg>`},
+];
+
+function getWeather(priceEur,alertEur){
+  if(!priceEur||!alertEur)return WEATHERS[0];
+  const r=priceEur/alertEur;
+  return WEATHERS.find(w=>r<w.ratio)||WEATHERS[WEATHERS.length-1];
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  MINI CANVAS CHART
+// ═══════════════════════════════════════════════════════════════
+function drawSparkline(canvasId, data, color='#f7931a'){
+  const canvas=document.getElementById(canvasId);
+  if(!canvas||!data||data.length<2)return;
+  const dpr=window.devicePixelRatio||1;
+  const w=canvas.offsetWidth,h=canvas.offsetHeight;
+  canvas.width=w*dpr;canvas.height=h*dpr;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+  const min=Math.min(...data),max=Math.max(...data),range=max-min||1;
+  const pts=data.map((v,i)=>({x:i/(data.length-1)*w,y:h-(v-min)/range*(h-4)-2}));
+  // Fill
+  const grad=ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0,color+'55');grad.addColorStop(1,color+'00');
+  ctx.fillStyle=grad;
+  ctx.beginPath();ctx.moveTo(pts[0].x,h);
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x,h);ctx.closePath();ctx.fill();
+  // Line
+  ctx.strokeStyle=color;ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.beginPath();pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+  ctx.stroke();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  FETCH ALL DATA
+// ═══════════════════════════════════════════════════════════════
+const APIS={
+  cg:'https://api.coingecko.com/api/v3/coins/bitcoin?localization=false&tickers=false&market_data=true&community_data=true&developer_data=true',
+  cg_hist:'https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=90&interval=daily',
+  cg_global:'https://api.coingecko.com/api/v3/global',
+  mp_mem:'https://mempool.space/api/mempool',
+  mp_fees:'https://mempool.space/api/v1/fees/recommended',
+  mp_height:'https://mempool.space/api/blocks/tip/height',
+  mp_diff:'https://mempool.space/api/v1/difficulty-adjustment',
+  mp_pools:'https://mempool.space/api/v1/mining/pools/1w',
+  mp_blocks:'https://mempool.space/api/v1/blocks',
+  mp_ln:'https://mempool.space/api/v1/lightning/statistics/latest',
+  mp_hr:'https://mempool.space/api/v1/mining/hashrate/3m',
+  bc_tx:'https://api.blockchain.info/charts/n-transactions?timespan=30days&format=json&cors=true',
+  bc_addr:'https://api.blockchain.info/charts/n-unique-addresses?timespan=30days&format=json&cors=true',
+  bc_hr:'https://api.blockchain.info/charts/hash-rate?timespan=30days&format=json&cors=true',
+  bc_fee:'https://api.blockchain.info/charts/cost-per-transaction?timespan=30days&format=json&cors=true',
+  bc_bs:'https://api.blockchain.info/charts/avg-block-size?timespan=30days&format=json&cors=true',
+  fear:'https://api.alternative.me/fng/?limit=30',
+};
+
+const setDot=(id,ok)=>{
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.className='dot '+(ok===true?'ok':ok===false?'fail':'wait');
+};
+
+async function fetchFast(){
+  const [cg,mem,fees,height,diff,ln,blks]=await Promise.all([
+    safe(APIS.cg),safe(APIS.mp_mem),safe(APIS.mp_fees),
+    safe(APIS.mp_height),safe(APIS.mp_diff),
+    safe(APIS.mp_ln),safe(APIS.mp_blocks),
+  ]);
+
+  if(cg){
+    setDot('dot-cg',true);
+    const md=cg.market_data;
+    Object.assign(S,{
+      price_usd:md.current_price.usd,
+      price_eur:md.current_price.eur,
+      ch1h:md.price_change_percentage_1h_in_currency?.usd,
+      ch24h:md.price_change_percentage_24h,
+      ch7d:md.price_change_percentage_7d,
+      ch30d:md.price_change_percentage_30d,
+      high24:md.high_24h.usd,low24:md.low_24h.usd,
+      ath:md.ath.usd,ath_pct:md.ath_change_percentage.usd,
+      market_cap:md.market_cap.usd,volume_24h:md.total_volume.usd,
+      supply:md.circulating_supply,max_supply:md.max_supply,
+      reddit:cg.community_data?.reddit_subscribers,
+      twitter:cg.community_data?.twitter_followers,
+      gh_stars:cg.developer_data?.stars,
+      gh_commits:cg.developer_data?.commit_count_4_weeks,
+      gh_forks:cg.developer_data?.forks,
+      gh_prs:cg.developer_data?.pull_requests_merged,
+    });
+  }else setDot('dot-cg',false);
+
+  if(mem){
+    setDot('dot-mp',true);
+    S.mempool_count=mem.count;S.mempool_vsize=mem.vsize;S.mempool_fees=mem.total_fee;
+  }else setDot('dot-mp',false);
+
+  if(fees){S.fee_fast=fees.fastestFee;S.fee_half=fees.halfHourFee;S.fee_hour=fees.hourFee;S.fee_min=fees.minimumFee;}
+  if(height!=null)S.block_height=height;
+  if(diff){S.diff_change=diff.difficultyChange;S.remaining_blocks=diff.remainingBlocks;S.retarget_date=diff.estimatedRetargetDate;S.halving_date=diff.nextHalvingDate;S.blocks_to_halving=diff.blocksUntilHalving;S.progress_pct=diff.progressPercent;}
+  if(ln){S.ln_nodes=ln.latest?.node_count;S.ln_channels=ln.latest?.channel_count;S.ln_cap=ln.latest?.total_capacity;S.ln_avg_cap=ln.latest?.avg_capacity;S.ln_avg_fee=ln.latest?.avg_fee_rate;S.ln_tor=ln.latest?.tor_nodes;S.ln_clearnet=ln.latest?.clearnet_nodes;}
+  if(blks)S.blocks=blks.slice(0,6).map(b=>({height:b.height,txCount:b.tx_count,size:(b.size/1e6).toFixed(2),ago:timeSince(b.timestamp*1000),reward:((b.extras?.reward??0)/1e8).toFixed(4)}));
+
+  S.lastUpdate=Date.now();
+  render();
+}
+
+async function fetchMedium(){
+  const [pools,global_]=await Promise.all([safe(APIS.mp_pools),safe(APIS.cg_global)]);
+  if(pools?.pools)S.pools=pools.pools.slice(0,10).map(p=>({name:p.name,share:p.share,blocks:p.blockCount}));
+  if(global_?.data){const d=global_.data;S.btc_dominance=d.market_cap_percentage?.btc;S.total_cap=d.total_market_cap?.usd;S.total_vol=d.total_volume?.usd;S.active_cryptos=d.active_cryptocurrencies;S.eth_dom=d.market_cap_percentage?.eth;}
+}
+
+async function fetchSlow(){
+  const [hist,tx,addr,hr,fee,bs,fear]=await Promise.all([
+    safe(APIS.cg_hist),safe(APIS.bc_tx),safe(APIS.bc_addr),
+    safe(APIS.bc_hr),safe(APIS.bc_fee),safe(APIS.bc_bs),safe(APIS.fear),
+  ]);
+  if(hist)S.priceHistory=hist.prices.map(([t,v])=>({t,v:Math.round(v),d:new Date(t).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})}));
+  if(tx?.values)S.txHistory=tx.values.slice(-30).map(p=>({d:new Date(p.x*1000).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}),v:Math.round(p.y)}));
+  if(addr?.values)S.addrHistory=addr.values.slice(-30).map(p=>({d:new Date(p.x*1000).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}),v:Math.round(p.y)}));
+  if(hr?.values){S.hrHistory=hr.values.slice(-30).map(p=>({d:new Date(p.x*1000).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}),v:parseFloat(p.y)}));const l=hr.values[hr.values.length-1];if(l)S.hashrate=l.y;setDot('dot-bc',true);}else setDot('dot-bc',false);
+  if(fee?.values)S.feeHistory=fee.values.slice(-30).map(p=>({d:new Date(p.x*1000).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}),v:parseFloat(p.y)}));
+  if(bs?.values)S.bsHistory=bs.values.slice(-30).map(p=>({d:new Date(p.x*1000).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}),v:parseFloat(p.y)}));
+  if(fear?.data){S.fear=parseInt(fear.data[0].value);S.fear_label=fear.data[0].value_classification;S.fearHistory=fear.data.slice(0,30).reverse().map((d,i)=>({i,v:parseInt(d.value),d:new Date(parseInt(d.timestamp)*1000).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})}));setDot('dot-fg',true);}else setDot('dot-fg',false);
+  render();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER HEADER (always visible)
+// ═══════════════════════════════════════════════════════════════
+function renderHeader(){
+  // Price
+  const pu=document.getElementById('price-usd');
+  if(pu){pu.textContent=fmtUSD(S.price_usd);pu.classList.remove('pulse');}
+  const pe=document.getElementById('price-eur');
+  if(pe)pe.textContent=S.price_eur?fmtEUR(S.price_eur)+' EUR':'— EUR';
+  // Changes
+  ['ch1h','ch24h','ch7d','ch30d'].forEach((k,i)=>{
+    const ids=['ch1h','ch24h','ch7d','ch30d'];
+    const el=document.getElementById(ids[i]);
+    if(!el)return;
+    const v=S[k];el.textContent=fmtPct(v);el.style.color=pctColor(v);
+  });
+  // High/Low/ATH
+  const h24=document.getElementById('high24');if(h24)h24.textContent=fmtUSD(S.high24);
+  const l24=document.getElementById('low24');if(l24)l24.textContent=fmtUSD(S.low24);
+  const ath=document.getElementById('ath');if(ath)ath.textContent=fmtUSD(S.ath);
+  // Sparkline
+  if(S.priceHistory.length>0)drawSparkline('price-sparkline',S.priceHistory.slice(-30).map(p=>p.v));
+  // Last update
+  const lu=document.getElementById('last-update');
+  if(lu&&S.lastUpdate){lu.textContent=timeSince(S.lastUpdate);lu.classList.remove('pulse');}
+  // Weather
+  renderWeather();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER WEATHER
+// ═══════════════════════════════════════════════════════════════
+function renderWeather(){
+  const w=getWeather(S.price_eur,S.alertEur);
+  const card=document.getElementById('weather-card');
+  if(!card)return;
+  card.style.background=w.bg;
+  card.style.borderColor=w.border;
+  card.style.boxShadow=`0 0 30px ${w.glow}18`;
+  const glow=document.getElementById('weather-glow');
+  if(glow)glow.style.background=w.glow+'0d';
+  const icon=document.getElementById('weather-icon');
+  if(icon)icon.innerHTML=w.svg;
+  const lbl=document.getElementById('weather-label');
+  if(lbl){lbl.textContent=w.emoji+' '+w.label;lbl.style.color=w.tc;}
+  const sub=document.getElementById('weather-sub');
+  if(sub)sub.textContent=w.sub;
+  // Price data
+  const wpe=document.getElementById('w-price-eur');
+  if(wpe){wpe.textContent=fmtEUR(S.price_eur);wpe.style.color=w.tc;wpe.classList.remove('pulse');}
+  const wa=document.getElementById('w-alert');
+  if(wa)wa.textContent=fmtEUR(S.alertEur);
+  const ratio=S.price_eur&&S.alertEur?S.price_eur/S.alertEur:null;
+  const diff=S.price_eur&&S.alertEur?S.price_eur-S.alertEur:null;
+  const wd=document.getElementById('w-diff');
+  if(wd){wd.textContent=diff==null?'—':((diff>=0?'+':'-')+'€'+Math.round(Math.abs(diff)).toLocaleString('fr-FR'));wd.style.color=diff>=0?'var(--g)':'var(--r)';}
+  const wr=document.getElementById('w-ratio');
+  if(wr){wr.textContent=ratio==null?'—':'×'+ratio.toFixed(3);wr.style.color=ratio>=1?'var(--g)':'var(--r)';}
+  // Progress
+  const prog=document.getElementById('w-progress');
+  if(prog&&ratio!=null){
+    prog.style.width=Math.min(100,ratio*50)+'%';
+    prog.style.background=`linear-gradient(90deg,${w.glow}88,${w.tc})`;
+  }
+  const tl=document.getElementById('w-threshold-label');
+  if(tl)tl.textContent='SEUIL: '+fmtEUR(S.alertEur);
+  const dl=document.getElementById('w-double-label');
+  if(dl)dl.textContent='×2: '+fmtEUR(S.alertEur*2);
+  // Legend
+  const leg=document.getElementById('weather-legend');
+  if(leg)leg.innerHTML=WEATHERS.map(ww=>`<div style="display:flex;align-items:center;gap:5px;font-size:8px;opacity:${ww.id===w.id?1:.35};transition:opacity .3s">
+    <span style="font-size:10px">${ww.emoji}</span>
+    <span style="color:${ww.tc}">${ww.label}</span>
+    <span style="color:var(--mu)">— ${ww.sub}</span>
+  </div>`).join('');
+  // Preset buttons styling
+  document.querySelectorAll('.preset-btn').forEach(btn=>{
+    const v=parseFloat(btn.dataset.v);
+    const active=Math.round(v)===Math.round(S.alertEur);
+    btn.style.borderColor=active?w.glow:'var(--b2)';
+    btn.style.background=active?w.glow+'22':'transparent';
+    btn.style.color=active?w.tc:'var(--mu)';
+  });
+  // Alert button color
+  const ok=document.getElementById('alert-ok');
+  if(ok){ok.style.borderColor=w.glow+'88';ok.style.background=w.glow+'22';ok.style.color=w.tc;}
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  TAB CONTENT TEMPLATES
+// ═══════════════════════════════════════════════════════════════
+const PIE_COLORS=['#f7931a','#38bdf8','#a78bfa','#22c55e','#ef4444','#fbbf24','#64748b','#ec4899','#14b8a6','#f97316'];
+
+function card(title,valueHtml,subHtml='',glow=false){
+  return `<div class="card${glow?' glow':''}"><div class="lbl">${title}</div><div class="val">${valueHtml}</div><div class="sub">${subHtml}</div></div>`;
+}
+
+function pbar(pct,color='var(--btc)'){
+  return `<div class="pbar-track"><div class="pbar-fill" style="width:${Math.min(100,pct||0)}%;background:${color}"></div></div>`;
+}
+
+function canvasChart(id,height=80){
+  return `<canvas id="${id}" style="width:100%;height:${height}px;display:block"></canvas>`;
+}
+
+function renderMarche(){
+  const supplyPct=S.supply&&S.max_supply?(S.supply/S.max_supply*100):null;
+  return `
+  <div class="g4">
+    ${card('Capitalisation','$'+fmt(S.market_cap),'Market Cap USD')}
+    ${card('Volume 24h','$'+fmt(S.volume_24h),'Échanges mondiaux')}
+    ${card('Supply circulante',fmt(S.supply,0)+' BTC',supplyPct?supplyPct.toFixed(2)+'% du max':'')}
+    ${card('Dominance BTC',S.btc_dominance?S.btc_dominance.toFixed(2)+'%':'—','Part du marché crypto')}
+  </div>
+  <div class="g4">
+    ${card('Cap. totale crypto','$'+fmt(S.total_cap),'Toutes cryptos')}
+    ${card('Volume crypto 24h','$'+fmt(S.total_vol),'Échanges mondiaux')}
+    ${card('Dominance ETH',S.eth_dom?S.eth_dom.toFixed(2)+'%':'—','Ethereum')}
+    ${card('Cryptos actives',fmt(S.active_cryptos,0),'Sur CoinGecko')}
+  </div>
+  <div class="card">
+    <div class="lbl">Supply Bitcoin — Limite absolue : 21 000 000 BTC</div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:6px">
+      <span style="color:var(--btc)">Circulante : ${fmt(S.supply,0)} BTC</span>
+      <span style="color:var(--mu)">Restants : ${S.max_supply?fmt(S.max_supply-S.supply,0):' —'} BTC</span>
+    </div>
+    ${pbar(supplyPct)}
+    <div class="sub" style="margin-top:5px">${supplyPct?.toFixed(4)||'—'}% minés · Les derniers BTC seront minés vers 2140</div>
+  </div>
+  <div class="card">
+    <div class="lbl">Prix historique — 90 derniers jours (USD)</div>
+    ${canvasChart('chart-price',120)}
+  </div>
+  <div class="g4">
+    ${card('Reddit r/Bitcoin',fmt(S.reddit,0),'Abonnés')}
+    ${card('Twitter/X',fmt(S.twitter,0),'Followers @bitcoin')}
+    ${card('GitHub Stars',fmt(S.gh_stars,0),'bitcoin/bitcoin')}
+    ${card('Commits (4 sem.)',fmt(S.gh_commits,0),'Bitcoin Core')}
+  </div>
+  <div class="g4">
+    ${card('GitHub Forks',fmt(S.gh_forks,0),'Dépôt bitcoin/bitcoin')}
+    ${card('Pull Requests',fmt(S.gh_prs,0),'Fusionnées')}
+    ${card('ATH',fmtUSD(S.ath),fmtPct(S.ath_pct)+' vs ATH')}
+    ${card('Prix EUR',fmtEUR(S.price_eur),'Euro')}
+  </div>`;
+}
+
+function renderOnchain(){
+  const halvingPct=S.blocks_to_halving?100-(S.blocks_to_halving/210000*100):null;
+  const blockRows=S.blocks.map(b=>`
+  <div class="block-row">
+    <span style="color:var(--btc);font-weight:700;width:75px">#${b.height}</span>
+    <span style="flex:1">${b.txCount?.toLocaleString()||'—'} txs</span>
+    <span style="color:var(--mu);width:55px">${b.size} MB</span>
+    <span style="color:var(--btc2);width:80px">${b.reward} BTC</span>
+    <span style="color:var(--mu)">${b.ago} ago</span>
+  </div>`).join('');
+
+  return `
+  <div class="g4">
+    ${card('Hauteur de bloc','#'+fmt(S.block_height,0),'Dernier bloc')}
+    ${card('Txs mempool',fmt(S.mempool_count,0),'En attente')}
+    ${card('Taille mempool',S.mempool_vsize?(S.mempool_vsize/1e6).toFixed(2)+' MvB':'—','Megavirtual bytes')}
+    ${card('Frais mempool',S.mempool_fees?fmt(S.mempool_fees/1e8,4)+' BTC':'—','Total en attente')}
+  </div>
+  <div class="card">
+    <div class="lbl">Frais recommandés · Source: Mempool.space (sat/vByte)</div>
+    <div class="g4" style="margin-top:10px">
+      <div class="fee-card"><div style="font-size:9px;color:var(--mu)">🚀 Rapide</div><div class="fee-val" style="color:var(--r)">${S.fee_fast??'—'}</div><div style="font-size:8px;color:var(--mu)">sat/vB · ~10min</div>${pbar(S.fee_fast?Math.min(100,S.fee_fast/2):0,'var(--r)')}</div>
+      <div class="fee-card"><div style="font-size:9px;color:var(--mu)">⚡ 30min</div><div class="fee-val" style="color:#f97316">${S.fee_half??'—'}</div><div style="font-size:8px;color:var(--mu)">sat/vB · ~30min</div>${pbar(S.fee_half?Math.min(100,S.fee_half/2):0,'#f97316')}</div>
+      <div class="fee-card"><div style="font-size:9px;color:var(--mu)">🐢 1h</div><div class="fee-val" style="color:#eab308">${S.fee_hour??'—'}</div><div style="font-size:8px;color:var(--mu)">sat/vB · ~60min</div>${pbar(S.fee_hour?Math.min(100,S.fee_hour/2):0,'#eab308')}</div>
+      <div class="fee-card"><div style="font-size:9px;color:var(--mu)">💤 Min</div><div class="fee-val" style="color:var(--g)">${S.fee_min??'—'}</div><div style="font-size:8px;color:var(--mu)">sat/vB</div>${pbar(S.fee_min?Math.min(100,S.fee_min/2):0,'var(--g)')}</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="lbl">Derniers blocs confirmés · Mempool.space</div>
+    <div style="display:grid;grid-template-columns:75px 1fr 55px 80px auto;gap:6px;font-size:8px;color:var(--mu);padding:4px 10px;margin-top:6px">
+      <span>HAUTEUR</span><span>TXS</span><span>TAILLE</span><span>RÉCOMPENSE</span><span>AGE</span>
+    </div>
+    ${blockRows||'<div style="color:var(--mu);font-size:11px;padding:8px">Chargement...</div>'}
+  </div>
+  <div class="g2">
+    <div class="card"><div class="lbl">Transactions / jour — 30j</div>${canvasChart('chart-tx',90)}</div>
+    <div class="card"><div class="lbl">Adresses actives / jour — 30j</div>${canvasChart('chart-addr',90)}</div>
+  </div>
+  <div class="g2">
+    <div class="card"><div class="lbl">Coût moyen par tx (USD) — 30j</div>${canvasChart('chart-fee',90)}</div>
+    <div class="card"><div class="lbl">Taille moyenne des blocs (MB) — 30j</div>${canvasChart('chart-bs',90)}</div>
+  </div>
+  <div class="card glow">
+    <div class="lbl">⚡ Prochain Halving Bitcoin</div>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:8px">
+      <div><div style="font-family:var(--fs);font-size:34px;font-weight:800;color:var(--btc);line-height:1">${fmt(S.blocks_to_halving,0)}</div><div class="sub">blocs restants</div></div>
+      <div><div style="font-family:var(--fs);font-size:16px;font-weight:700;color:var(--btc2)">~${S.halving_date?new Date(S.halving_date).toLocaleDateString('fr-FR',{year:'numeric',month:'long'}):'—'}</div><div class="sub">date estimée</div></div>
+      <div style="font-size:11px;color:var(--mu);max-width:240px">Récompense : <strong style="color:var(--tx)">3.125 → 1.5625 BTC</strong> par bloc</div>
+    </div>
+    ${pbar(halvingPct)}
+    <div class="sub" style="margin-top:6px">${halvingPct?.toFixed(1)||'—'}% du cycle actuel écoulé</div>
+  </div>
+  <div class="g2">
+    ${card('Ajustement difficulté',`<span style="color:${S.diff_change>=0?'var(--g)':'var(--r)'}">${S.diff_change!=null?(S.diff_change>=0?'+':'')+S.diff_change.toFixed(2)+'%':'—'}</span>`,`Dans ${fmt(S.remaining_blocks,0)} blocs · ${S.retarget_date?new Date(S.retarget_date).toLocaleDateString('fr-FR'):'—'}`)}
+    ${card('Hashrate réseau',fmtHash(S.hashrate!=null?S.hashrate*1e12:null),'Source: Blockchain.info')}
+  </div>`;
+}
+
+function renderMining(){
+  const poolBars=S.pools.map((p,i)=>`
+  <div class="pool-row">
+    <div style="display:flex;justify-content:space-between;font-size:11px">
+      <span style="color:${PIE_COLORS[i%PIE_COLORS.length]}">${p.name}</span>
+      <span style="color:var(--mu)">${p.blocks} blocs · ${(p.share*100).toFixed(1)}%</span>
+    </div>
+    <div class="pool-bar"><div class="pool-fill" style="width:${p.share*100}%;background:${PIE_COLORS[i%PIE_COLORS.length]}"></div></div>
+  </div>`).join('');
+
+  return `
+  <div class="g4">
+    ${card('Récompense/bloc','3.125 BTC',S.price_usd?'≈ '+fmtUSD(3.125*S.price_usd):'')}
+    ${card('Par heure (~6 blocs)',S.price_usd?fmtUSD(6*3.125*S.price_usd):'—','Revenus mineurs')}
+    ${card('Par jour (~144 blocs)',S.price_usd?fmtUSD(144*3.125*S.price_usd):'—','Revenus mineurs')}
+    ${card('Hashrate réseau',fmtHash(S.hashrate!=null?S.hashrate*1e12:null),'Source: Blockchain.info')}
+  </div>
+  <div class="card">
+    <div class="lbl">Hashrate réseau — 30 jours (TH/s)</div>
+    ${canvasChart('chart-hr',110)}
+  </div>
+  <div class="card">
+    <div class="lbl">Distribution des pools de minage — 7 jours · Mempool.space</div>
+    <div style="margin-top:10px">${poolBars||'<div style="color:var(--mu);font-size:11px">Chargement des pools...</div>'}</div>
+  </div>
+  <div class="card">
+    <div class="lbl">Historique des Halvings</div>
+    <div style="display:flex;flex-direction:column;gap:7px;margin-top:10px">
+      ${[
+        {d:'28 nov 2012',h:'210 000',r:'50 → 25 BTC',p:'~$12',done:true},
+        {d:'9 juil 2016',h:'420 000',r:'25 → 12.5 BTC',p:'~$650',done:true},
+        {d:'11 mai 2020',h:'630 000',r:'12.5 → 6.25 BTC',p:'~$8 500',done:true},
+        {d:'20 avr 2024',h:'840 000',r:'6.25 → 3.125 BTC',p:'~$63 000',done:true},
+        {d:'~2028',h:'1 050 000',r:'3.125 → 1.5625 BTC',p:'?',done:false},
+        {d:'~2032',h:'1 260 000',r:'1.5625 → 0.78125 BTC',p:'?',done:false},
+      ].map(({d,h,r,p,done})=>`
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:${done?'#090c12':'var(--btc)08'};border:1px solid ${done?'var(--b1)':'var(--btc)44'};font-size:11px;flex-wrap:wrap">
+        <span style="width:90px;font-weight:700;color:${done?'#94a3b8':'var(--btc)'}">${d}</span>
+        <span style="color:var(--mu);width:75px">Bloc #${h}</span>
+        <span style="flex:1;color:var(--tx)">${r}</span>
+        <span style="color:${done?'var(--mu)':'var(--btc)'}">Prix: ${p}</span>
+        ${!done?'<span class="badge" style="background:var(--btc)22;color:var(--btc)">À VENIR</span>':''}
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function renderLightning(){
+  return `
+  <div style="padding:10px 12px;background:var(--surface);border:1px solid var(--b2);border-radius:10px;font-size:10px;color:var(--mu)">
+    ℹ️ Données Lightning Network · Source: <strong style="color:#94a3b8">Mempool.space API</strong>
+  </div>
+  <div class="g4">
+    ${card('Nœuds actifs',fmt(S.ln_nodes,0),'Nœuds Lightning publics')}
+    ${card('Canaux ouverts',fmt(S.ln_channels,0),'Canaux de paiement')}
+    ${card('Capacité totale',S.ln_cap?fmt(S.ln_cap/1e8,2)+' BTC':'—',S.ln_cap&&S.price_usd?'≈ '+fmtUSD(S.ln_cap/1e8*S.price_usd):'')}
+    ${card('Capacité moyenne',S.ln_avg_cap?fmt(S.ln_avg_cap/1e8,6)+' BTC':'—','Par canal')}
+  </div>
+  <div class="g3">
+    ${card('Nœuds Tor',fmt(S.ln_tor,0),'Réseau anonyme Tor')}
+    ${card('Nœuds clearnet',fmt(S.ln_clearnet,0),'IP publique')}
+    ${card('Frais moyens',S.ln_avg_fee!=null?S.ln_avg_fee+' ppm':'—','Parts par million')}
+  </div>
+  <div class="card">
+    <div class="lbl">Évolution du Lightning Network</div>
+    <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+      ${[
+        {y:'2018',nc:'~200',bc:'~700',cap:'~5 BTC',note:'Lancement mainnet'},
+        {y:'2020',nc:'~6K',bc:'~36K',cap:'~1 000 BTC',note:'Premiers wallets grand public'},
+        {y:'2021',nc:'~15K',bc:'~75K',cap:'~3 000 BTC',note:'El Salvador adopte BTC'},
+        {y:'2022',nc:'~17K',bc:'~90K',cap:'~4 700 BTC',note:'Pic de canaux'},
+        {y:'2023',nc:'~16K',bc:'~70K',cap:'~5 400 BTC',note:'Record capacité'},
+        {y:'2024',nc:'~14K',bc:'~55K',cap:'~4 500 BTC',note:'Intégration Coinbase'},
+        {y:'2025',nc:'~13K',bc:'~50K',cap:'~4 200 BTC',note:'Consolidation'},
+      ].map(({y,nc,bc,cap,note})=>`
+      <div style="display:grid;grid-template-columns:40px 70px 70px 90px 1fr;gap:6px;padding:7px 10px;border-radius:7px;background:#090c12;border:1px solid var(--b1);font-size:10px;align-items:center">
+        <span style="color:var(--btc);font-weight:700">${y}</span>
+        <span>${nc} nœuds</span>
+        <span style="color:var(--bl)">${bc} ch.</span>
+        <span style="color:var(--btc2)">${cap}</span>
+        <span style="color:var(--mu)">${note}</span>
+      </div>`).join('')}
+    </div>
+  </div>
+  <div class="card">
+    <div class="lbl">Comment fonctionne le Lightning Network</div>
+    <div class="g2" style="margin-top:10px">
+      ${[
+        {t:'🔗 Canaux de paiement',c:'Deux parties déposent du BTC dans un contrat multisig on-chain, puis échangent des paiements instantanément off-chain.'},
+        {t:'⚡ Routage',c:'Les paiements sont routés via un réseau de canaux interconnectés sans canal direct obligatoire.'},
+        {t:'💸 Frais ultra-bas',c:'De l\'ordre du satoshi (< 0.01 centime), permettant des micro-paiements économiques.'},
+        {t:'🔒 Sécurité',c:'Les fonds restent sécurisés par la blockchain. Fermeture frauduleuse = mécanisme de pénalité.'},
+      ].map(({t,c})=>`
+      <div style="padding:10px;background:#090c12;border-radius:8px;border:1px solid var(--b1)">
+        <div style="font-weight:700;color:var(--btc);font-size:11px;margin-bottom:5px">${t}</div>
+        <div style="font-size:10px;color:#94a3b8;line-height:1.6">${c}</div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function renderSentiment(){
+  const fearColor=S.fear==null?'var(--mu)':S.fear<25?'var(--r)':S.fear<45?'#f97316':S.fear<55?'#eab308':S.fear<75?'#84cc16':'var(--g)';
+  const fearLabel=S.fear==null?'—':S.fear<25?'Peur Extrême':S.fear<45?'Peur':S.fear<55?'Neutre':S.fear<75?'Avidité':'Avidité Extrême';
+  // Gauge SVG
+  const angle=S.fear!=null?-90+(S.fear/100)*180:-90;
+  const gaugeZones=[
+    {s:0,e:.25,c:'#ef444466'},{s:.25,e:.45,c:'#f9731666'},
+    {s:.45,e:.55,c:'#eab30866'},{s:.55,e:.75,c:'#84cc1666'},
+    {s:.75,e:1,c:'#22c55e66'},
+  ];
+  const zonePaths=gaugeZones.map(z=>{
+    const a1=-Math.PI+z.s*Math.PI,a2=-Math.PI+z.e*Math.PI;
+    const x1=100+80*Math.cos(a1),y1=100+80*Math.sin(a1);
+    const x2=100+80*Math.cos(a2),y2=100+80*Math.sin(a2);
+    return `<path d="M ${x1} ${y1} A 80 80 0 0 1 ${x2} ${y2}" fill="none" stroke="${z.c}" stroke-width="16" stroke-linecap="butt"/>`;
+  }).join('');
+
+  return `
+  <div class="g2">
+    <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:10px">
+      <div class="lbl" style="align-self:flex-start">Fear &amp; Greed Index · Alternative.me</div>
+      <svg viewBox="0 0 200 110" width="170" height="95" style="overflow:visible">
+        <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="var(--dim)" stroke-width="16" stroke-linecap="round"/>
+        ${zonePaths}
+        <g transform="rotate(${angle},100,100)">
+          <line x1="100" y1="100" x2="100" y2="30" stroke="${fearColor}" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="100" cy="100" r="5" fill="${fearColor}"/>
+        </g>
+        <text x="100" y="108" text-anchor="middle" font-size="24" font-weight="800" fill="${fearColor}" font-family="Space Grotesk,sans-serif">${S.fear??'—'}</text>
+      </svg>
+      <div style="font-size:13px;font-weight:700;color:${fearColor};letter-spacing:.5px">${fearLabel}</div>
+      <div class="g2" style="width:100%">
+        ${card('Valeur actuelle',`<span style="color:${fearColor}">${S.fear??'—'}</span>`,'')}
+        ${card('Classification',`<span style="color:${fearColor}">${S.fear_label??'—'}</span>`,'')}
+      </div>
+    </div>
+    <div class="card">
+      <div class="lbl">Historique Fear &amp; Greed — 30 jours</div>
+      ${canvasChart('chart-fear',160)}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+        ${[['😱 Peur Extrême','var(--r)','0–24'],['😨 Peur','#f97316','25–44'],['😐 Neutre','#eab308','45–55'],['😊 Avidité','#84cc16','56–74'],['🤑 Avidité Extrême','var(--g)','75–100']].map(([l,c,r])=>`
+        <div style="display:flex;align-items:center;gap:4px;font-size:8px">
+          <span style="width:7px;height:7px;border-radius:2px;background:${c};display:inline-block;flex-shrink:0"></span>
+          <span style="color:var(--mu)">${l} (${r})</span>
+        </div>`).join('')}
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="lbl">Composition de l'Index (Alternative.me)</div>
+    <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px">
+      ${[
+        {l:'Volatilité',p:25,d:'Comparaison aux moyennes 30 & 90 jours'},
+        {l:'Volume & Momentum',p:25,d:"Volume d'achat vs moyenne 30 & 90 jours"},
+        {l:'Réseaux sociaux',p:15,d:'Sentiment Twitter/X #Bitcoin'},
+        {l:'Enquêtes',p:15,d:'Sondages hebdomadaires (en pause)'},
+        {l:'Dominance BTC',p:10,d:'Part dans la cap. crypto totale'},
+        {l:'Tendances Google',p:10,d:"Volume de recherche 'Bitcoin'"},
+      ].map(({l,p,d})=>`
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px">
+          <span>${l}</span><span style="color:var(--btc);font-weight:700">${p}%</span>
+        </div>
+        ${pbar(p)}
+        <div class="sub" style="margin-top:2px">${d}</div>
+      </div>`).join('')}
+    </div>
+  </div>
+  <div class="g4">
+    ${card('GitHub Stars',fmt(S.gh_stars,0),'bitcoin/bitcoin')}
+    ${card('Commits (4 sem.)',fmt(S.gh_commits,0),'Bitcoin Core')}
+    ${card('Forks',fmt(S.gh_forks,0),'Dépôt GitHub')}
+    ${card('Pull Requests',fmt(S.gh_prs,0),'Fusionnées')}
+  </div>
+  <div class="card">
+    <div class="lbl">Guide d'interprétation</div>
+    <div class="g2" style="margin-top:10px">
+      ${[
+        {z:'0–24',l:'😱 Peur Extrême',c:'var(--r)',t:"Panique, ventes massives. Historiquement souvent le meilleur moment d'achat (\"blood in the streets\")."},
+        {z:'25–44',l:'😨 Peur',c:'#f97316',t:'Méfiance persistante, pression vendeuse. Le marché cherche un plancher.'},
+        {z:'45–55',l:'😐 Neutre',c:'#eab308',t:'Équilibre entre optimistes et pessimistes. Phase de consolidation.'},
+        {z:'56–74',l:'😊 Avidité',c:'#84cc16',t:'Optimisme croissant, nouveaux entrants. Momentum haussier.'},
+        {z:'75–100',l:'🤑 Avidité Extrême',c:'var(--g)',t:'Euphorie. Risque élevé de correction. Souvent vu avant les sommets.'},
+      ].map(({z,l,c,t})=>`
+      <div style="padding:10px;background:#090c12;border-radius:8px;border:1px solid ${c}33">
+        <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+          <span style="font-weight:700;color:${c};font-size:11px">${l}</span>
+          <span class="badge" style="background:${c}22;color:${c}">${z}</span>
+        </div>
+        <div style="font-size:10px;color:#94a3b8;line-height:1.6">${t}</div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function renderMacro(){
+  return `
+  <div style="padding:10px 12px;background:var(--surface);border:1px solid var(--b2);border-radius:10px;font-size:10px;color:var(--mu);line-height:1.7">
+    ⚠️ Données macro statiques (CORS bloqué côté APIs publiques) · Dernières valeurs connues · Mai 2025
+  </div>
+  <div class="g4">
+    ${card('Taux Fed Funds','4.25–4.50%','Mai 2025 · Fed · Stable depuis déc 2024')}
+    ${card('Taux BCE','2.50%','Mars 2025 · BCE · En baisse')}
+    ${card('Inflation US (CPI)','~2.4%','Avr 2025 · BLS · Proche objectif 2%')}
+    ${card('Inflation EU (HICP)','~2.2%','Avr 2025 · Eurostat')}
+  </div>
+  <div class="g4">
+    ${card('DXY (Dollar Index)','~100.5','Mai 2025 · Faiblesse USD = 🟢 BTC')}
+    ${card('Or (XAU/USD)','~$3 300','Mai 2025 · Actif refuge concurrent')}
+    ${card('S&P 500','~5 600','Mai 2025 · Corrélation partielle BTC')}
+    ${card('M2 Money Supply','>$21T','USA 2025 · ↑ masse = pression BTC')}
+  </div>
+  <div class="card">
+    <div class="lbl">Corrélations Bitcoin / Actifs macroéconomiques</div>
+    <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
+      ${[
+        {a:'💵 DXY (Dollar US)',c:-.65,d:'Corrélation inverse forte. Dollar faible → Bitcoin fort.',col:'var(--r)'},
+        {a:'🥇 Or (XAU)',c:.42,d:'Corrélation positive modérée. Tous deux vus comme réserves de valeur.',col:'#eab308'},
+        {a:'📈 S&P 500',c:.58,d:"Corrélation positive selon l'appétit au risque des marchés.",col:'var(--bl)'},
+        {a:'💰 M2 Money Supply',c:.71,d:"Fort : l'expansion monétaire gonfle les actifs risqués.",col:'var(--g)'},
+        {a:'🏛️ Taux Fed',c:-.55,d:'Taux élevés = pression baissière (coût opportunité).',col:'#f97316'},
+        {a:'📊 VIX (Volatilité)',c:-.38,d:'Forte peur sur marchés → ventes de BTC.',col:'var(--pu)'},
+      ].map(({a,c,d,col})=>`
+      <div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px;flex-wrap:wrap;gap:4px">
+          <span style="font-size:11px;font-weight:700">${a}</span>
+          <span style="font-family:var(--fs);font-size:12px;font-weight:800;color:${col}">${c>=0?'+':''}${c.toFixed(2)}</span>
+        </div>
+        <div style="font-size:9px;color:var(--mu);margin-bottom:3px">${d}</div>
+        <div class="corr-track">
+          <div class="corr-mid"></div>
+          <div class="corr-fill" style="left:${c>=0?'50%':(50+c*50)+'%'};width:${Math.abs(c)*50}%;background:${col}"></div>
+        </div>
+      </div>`).join('')}
+    </div>
+    <div class="sub" style="margin-top:8px">Corrélations estimées sur 2 ans · Indicatif · Varient selon les cycles</div>
+  </div>
+  <div class="card">
+    <div class="lbl">Catalyseurs macro 2025</div>
+    <div style="display:flex;flex-direction:column;gap:7px;margin-top:10px">
+      ${[
+        {e:'✅ ETF Bitcoin Spot US',d:'Approuvé jan 2024, BlackRock IBIT >$50B AUM'},
+        {e:'⏳ Baisse taux Fed',d:'Anticipée 2025, favorable actifs risqués'},
+        {e:'⚠️ Dette souveraine US',d:'>$34T, pression sur USD à long terme'},
+        {e:'✅ Halving avr 2024',d:'Réduction offre, historiquement haussier'},
+        {e:'⏳ Adoption institutionnelle',d:'MicroStrategy, fonds souverains, ETFs'},
+        {e:'⚠️ Régulation mondiale',d:'UE MiCA, SEC US : incertitude règlementaire'},
+      ].map(({e,d})=>`
+      <div style="padding:8px 10px;border-radius:8px;background:#090c12;border:1px solid var(--b1)">
+        <div style="font-size:11px;font-weight:600;color:var(--tx)">${e}</div>
+        <div style="font-size:10px;color:var(--mu)">${d}</div>
+      </div>`).join('')}
+    </div>
+  </div>
+  <div class="card">
+    <div class="lbl">Modèle Stock-to-Flow (S2F) par Halving</div>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">
+      ${[
+        {y:'2012',s:'~11',p:'~$12'},{y:'2016',s:'~25',p:'~$650'},
+        {y:'2020',s:'~56',p:'~$8 500'},{y:'2024',s:'~113',p:'~$63 000'},
+      ].map(({y,s,p})=>`
+      <div style="display:grid;grid-template-columns:60px 80px 1fr;gap:8px;padding:7px 10px;border-radius:7px;background:#090c12;border:1px solid var(--b1);font-size:11px;align-items:center">
+        <span style="color:var(--btc);font-weight:700">Halving ${y}</span>
+        <span style="color:var(--bl)">S2F: ${s}</span>
+        <span style="color:var(--mu)">Prix entrée: ${p}</span>
+      </div>`).join('')}
+    </div>
+    <div class="sub" style="margin-top:6px">Le S2F double à chaque halving, indiquant une rareté croissante</div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  MAIN RENDER
+// ═══════════════════════════════════════════════════════════════
+function render(){
+  renderHeader();
+  const content=document.getElementById('content');
+  if(!content)return;
+  switch(S.tab){
+    case 'marche':   content.innerHTML=renderMarche();   break;
+    case 'onchain':  content.innerHTML=renderOnchain();  break;
+    case 'mining':   content.innerHTML=renderMining();   break;
+    case 'lightning':content.innerHTML=renderLightning();break;
+    case 'sentiment':content.innerHTML=renderSentiment();break;
+    case 'macro':    content.innerHTML=renderMacro();    break;
+  }
+  // Draw charts after DOM update
+  requestAnimationFrame(()=>{
+    if(S.tab==='marche')drawSparkline('chart-price',S.priceHistory.slice(-90).map(p=>p.v));
+    if(S.tab==='onchain'){
+      drawSparkline('chart-tx',S.txHistory.map(p=>p.v),'#38bdf8');
+      drawSparkline('chart-addr',S.addrHistory.map(p=>p.v),'#a78bfa');
+      drawSparkline('chart-fee',S.feeHistory.map(p=>p.v),'#f97316');
+      drawSparkline('chart-bs',S.bsHistory.map(p=>p.v),'#22c55e');
+    }
+    if(S.tab==='mining')drawSparkline('chart-hr',S.hrHistory.map(p=>p.v));
+    if(S.tab==='sentiment')drawSparkline('chart-fear',S.fearHistory.map(p=>p.v),'#f7931a');
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  EVENTS
+// ═══════════════════════════════════════════════════════════════
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    S.tab=btn.dataset.tab;
+    render();
+  });
+});
+
+document.getElementById('alert-ok')?.addEventListener('click',()=>{
+  const v=parseFloat(document.getElementById('alert-input').value);
+  if(!isNaN(v)&&v>0){S.alertEur=v;localStorage.setItem('alertEur',v);render();}
+});
+document.getElementById('alert-input')?.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){const v=parseFloat(e.target.value);if(!isNaN(v)&&v>0){S.alertEur=v;localStorage.setItem('alertEur',v);render();}}
+});
+document.querySelectorAll('.preset-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const v=parseFloat(btn.dataset.v);
+    S.alertEur=v;
+    localStorage.setItem('alertEur',v);
+    const inp=document.getElementById('alert-input');
+    if(inp)inp.value=v;
+    renderWeather();
+  });
+});
+
+// Refresh bar animation
+let refreshStart=Date.now();
+const REFRESH=15000;
+function animateRefreshBar(){
+  const bar=document.getElementById('refresh-bar');
+  if(bar){
+    const pct=Math.min(100,((Date.now()-refreshStart)/REFRESH)*100);
+    bar.style.width=pct+'%';
+  }
+  requestAnimationFrame(animateRefreshBar);
+}
+animateRefreshBar();
+
+// Live update last-update counter
+setInterval(()=>{
+  const lu=document.getElementById('last-update');
+  if(lu&&S.lastUpdate)lu.textContent=timeSince(S.lastUpdate);
+},1000);
+
+// ═══════════════════════════════════════════════════════════════
+//  FETCH LOOP
+// ═══════════════════════════════════════════════════════════════
+async function loop(){
+  refreshStart=Date.now();
+  await fetchFast();
+  // After first fast fetch, start slower ones
+}
+
+loop();
+setInterval(()=>{refreshStart=Date.now();fetchFast();},15000);
+setInterval(fetchMedium,90000);
+setInterval(fetchSlow,300000);
+fetchMedium();
+fetchSlow();
+
+// ═══════════════════════════════════════════════════════════════
+//  SERVICE WORKER
+// ═══════════════════════════════════════════════════════════════
+if('serviceWorker'in navigator){
+  navigator.serviceWorker.register('./sw.js').then(reg=>{
+    console.log('SW registered:',reg.scope);
+  }).catch(err=>console.log('SW error:',err));
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  PWA INSTALL PROMPT
+// ═══════════════════════════════════════════════════════════════
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  deferredPrompt=e;
+  const prompt=document.getElementById('install-prompt');
+  if(prompt)prompt.classList.add('show');
+});
+document.getElementById('install-btn')?.addEventListener('click',async()=>{
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();
+  const{outcome}=await deferredPrompt.userChoice;
+  deferredPrompt=null;
+  document.getElementById('install-prompt')?.classList.remove('show');
+});
+document.getElementById('install-close')?.addEventListener('click',()=>{
+  document.getElementById('install-prompt')?.classList.remove('show');
+});
+window.addEventListener('appinstalled',()=>{
+  document.getElementById('install-prompt')?.classList.remove('show');
+  console.log('PWA installed!');
+});
+
+// Wake lock (screen on) for mobile
+async function requestWakeLock(){
+  try{
+    if('wakeLock'in navigator)await navigator.wakeLock.request('screen');
+  }catch(e){}
+}
+requestWakeLock();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestWakeLock();});
+
+// Initial render
+render();
+</script>
+</body>
+</html>
